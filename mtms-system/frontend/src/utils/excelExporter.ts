@@ -1,7 +1,9 @@
 import * as XLSX from 'xlsx';
 import type {
+  DailyClinicReport,
   FacilitySettings,
   MoWorkloadReport,
+  PharmacistWorkloadReport,
   PppWorkloadReport,
 } from '../types';
 import { formatTimestampMY } from './dateFormatters';
@@ -253,3 +255,271 @@ export function exportMoWorkloadExcel(
     `Reten_Beban_Kerja_MO_${report.year}_${String(report.month).padStart(2, '0')}.xlsx`,
   );
 }
+
+export function exportDailyClinicReportExcel(
+  report: DailyClinicReport,
+  facility: FacilitySettings,
+  operationNotes?: string,
+  stockBalanceNote?: string,
+): void {
+  const wb = XLSX.utils.book_new();
+  const generatedTs = formatTimestampMY(report.generatedAt);
+  const recon = report.ledgerAndStock.reconciliation;
+  const resolvedStockNote =
+    stockBalanceNote?.trim() || report.ledgerAndStock.defaultStockStatusNote;
+
+  // Sheet 1: Ringkasan Operasi & Kedatangan Harian
+  const summaryRows = [
+    ['KEMENTERIAN KESIHATAN MALAYSIA'],
+    ['LAPORAN HARIAN OPERASI KLINIK METHADONE'],
+    ['Fasiliti', `${facility.facilityName} (${facility.facilityCode})`],
+    ['Tarikh Operasi', `${report.dateLabel} (${report.dateIso})`],
+    ['Cap Masa Jana', generatedTs],
+    [''],
+    ['SEKSYEN A — RINGKASAN KEDATANGAN PESAKIT', 'NILAI'],
+    ['Pesakit Aktif Keseluruhan', report.attendance.totalActivePatients],
+    ['Jumlah Sepatutnya Hadir di Kaunter', report.attendance.expectedCount],
+    ['Jumlah Hadir & Didispens', report.attendance.attendedCount],
+    ['Jumlah Tidak Hadir', report.attendance.absentCount],
+    ['Kadar Kehadiran Kaunter (%)', `${report.attendance.attendanceRatePct}%`],
+    ['Dalam Liputan DBB Aktif (Bekalan Terdahulu)', report.attendance.coveredByPriorDbbCount],
+    ['Pecahan Hadir — DOT Sahaja', report.attendance.byCategory.dot],
+    ['Pecahan Hadir — DOT + DBB', report.attendance.byCategory.dotDbb],
+    ['Pecahan Hadir — Split Dose', report.attendance.byCategory.splitDose],
+    ['Pecahan Hadir — TCA / Bypass', report.attendance.byCategory.tcaOrBypass],
+    [''],
+    ['SEKSYEN B — LEJAR PSIKOTROPIK & STOK BEKALAN (ml)', 'NILAI'],
+    ['Baki Pembukaan Hari (ml)', report.ledgerAndStock.openingBalanceMl],
+    ['Stok Masuk (ml)', report.ledgerAndStock.stockInMl],
+    ['Pengeluaran Pendispensan Harian (ml)', report.ledgerAndStock.dispensingOutMl],
+    ['- DOT (ml)', report.ledgerAndStock.dotVolumeMl],
+    ['- DBB (ml / Botol)', `${report.ledgerAndStock.dbbVolumeMl} ml (${report.ledgerAndStock.dbbBottlesIssued} btl)`],
+    ['- Split Dose (ml)', report.ledgerAndStock.splitDoseVolumeMl],
+    ['- TCA Agensi Lain (ml)', report.ledgerAndStock.tcaVolumeMl],
+    ['Pelarasan Stok Kurang (ml)', report.ledgerAndStock.stockAdjustmentOutMl],
+    ['Baki Akhir Sistem Tarikh Laporan (ml)', report.ledgerAndStock.closingSystemBalanceMl],
+    ['Baki Stok Semasa Live Sistem (ml / mg)', `${report.ledgerAndStock.liveCurrentBalanceMl} ml (${report.ledgerAndStock.liveCurrentBalanceStrengthMg} mg)`],
+    ['Catatan Baki Stok Semasa', resolvedStockNote],
+    ['Semakan Fizikal (Check & Found)', recon ? `${recon.physicalBalanceMl} ml` : 'Belum Direkodkan'],
+    ['Selisih / Kuantiti Kurang (ml)', recon ? recon.varianceMl : '—'],
+    ['Alasan Kurang / Pelarasan Stok', recon?.varianceReason || '—'],
+    ['Disahkan Oleh', recon?.verifiedBy || '—'],
+    [''],
+    ['SEKSYEN C & D — PROSEDUR, SARINGAN & INSIDEN', 'JUMLAH'],
+    ['Pendaftaran Pesakit Baru', report.proceduresAndScreening.newRegistrations.length],
+    ['Ujian Urin 5-Strip (Lamp. 11)', report.proceduresAndScreening.urineTests.length],
+    ['Saringan Makmal / Serologi / TB', report.proceduresAndScreening.labScreenings.length],
+    ['Rekod EKG', report.proceduresAndScreening.ekgRecords.length],
+    ['Susulan Klinikal Pegawai Perubatan', report.proceduresAndScreening.clinicalAssessments.length],
+    ['Override Doktor', report.proceduresAndScreening.doctorOverrides.length],
+    ['Kelulusan Bypass DBB Farmasi', report.proceduresAndScreening.dbbBypassApprovals.length],
+    ['Dokumen Rasmi Dikeluarkan', report.proceduresAndScreening.officialDocuments.length],
+    ['Notifikasi Insiden (Lamp. 26)', report.incidentsAndAudit.incidentReports.length],
+    ['Aktiviti Audit Sistem Direkod', report.incidentsAndAudit.auditLogsCount],
+    ['Catatan Operasi Klinik', operationNotes?.trim() || '—'],
+  ];
+  const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+  wsSummary['!cols'] = [{ wch: 46 }, { wch: 36 }];
+  XLSX.utils.book_append_sheet(wb, wsSummary, 'Ringkasan Harian');
+
+  // Sheet 2: Kedatangan (Hadir, Tidak Hadir & DBB Aktif)
+  const attendanceHeader = [
+    'Status Kehadiran',
+    'ID Methadone',
+    'Nama Pesakit',
+    'No. K/P',
+    'Fasa',
+    'Dos (mg)',
+    'No. Telefon',
+    'Hari Tertinggal',
+    'Butiran / Regimen',
+    'Sirap (ml)',
+    'Botol',
+  ];
+  const allAttendanceRows = [
+    ...report.attendance.attendedList,
+    ...report.attendance.absentList,
+    ...report.attendance.coveredByPriorDbbList,
+  ].map((item) => [
+    item.attendanceStatus,
+    item.methadoneId,
+    item.fullName,
+    item.icNumber,
+    item.phase,
+    item.doseMg,
+    item.phone,
+    item.missedDays,
+    item.dispensingSummary,
+    item.volumeMl,
+    item.bottleCount,
+  ]);
+  const wsAtt = XLSX.utils.aoa_to_sheet([
+    [`REKOD KEDATANGAN HARIAN — ${report.dateLabel}`],
+    [],
+    attendanceHeader,
+    ...allAttendanceRows,
+  ]);
+  wsAtt['!cols'] = [
+    { wch: 18 },
+    { wch: 16 },
+    { wch: 28 },
+    { wch: 16 },
+    { wch: 14 },
+    { wch: 10 },
+    { wch: 15 },
+    { wch: 14 },
+    { wch: 38 },
+    { wch: 12 },
+    { wch: 8 },
+  ];
+  XLSX.utils.book_append_sheet(wb, wsAtt, 'Kedatangan Pesakit');
+
+  // Sheet 3: Lejar & Pelarasan Stok Harian
+  const ledgerHeader = [
+    'Masa',
+    'Jenis',
+    'No. Rujukan',
+    'Pesakit / Kelompok / Pelarasan',
+    'Masuk (ml)',
+    'Keluar (ml)',
+    'Baki Selepas (ml)',
+    'Alasan Pelarasan / Catatan',
+    'Direkod Oleh',
+  ];
+  const ledgerRows = report.ledgerAndStock.ledgerEntries.map((e) => [
+    e.entryTime,
+    e.entryType,
+    e.referenceNo,
+    e.patientName || e.batchNo || (e.isStockAdjustment ? 'Pelarasan Stok' : '—'),
+    e.entryType === 'MASUK' ? e.volumeMl : 0,
+    e.entryType === 'KELUAR' ? e.volumeMl : 0,
+    e.balanceAfterMl,
+    e.adjustmentReason || e.notes || '—',
+    e.recordedBy,
+  ]);
+  const wsLedger = XLSX.utils.aoa_to_sheet([
+    [`LEJAR PSIKOTROPIK & PELARASAN STOK — ${report.dateLabel}`],
+    [],
+    ledgerHeader,
+    ...ledgerRows,
+  ]);
+  wsLedger['!cols'] = [
+    { wch: 10 },
+    { wch: 10 },
+    { wch: 24 },
+    { wch: 28 },
+    { wch: 12 },
+    { wch: 12 },
+    { wch: 16 },
+    { wch: 44 },
+    { wch: 24 },
+  ];
+  XLSX.utils.book_append_sheet(wb, wsLedger, 'Lejar & Stok Harian');
+
+  XLSX.writeFile(wb, `Laporan_Harian_Operasi_${report.dateIso}.xlsx`);
+}
+
+export function exportPharmacistWorkloadExcel(
+  report: PharmacistWorkloadReport,
+  facility: FacilitySettings,
+): void {
+  const wb = XLSX.utils.book_new();
+  const generatedTs = formatTimestampMY(report.generatedAt);
+  const d = report.dailyUsage;
+
+  const summaryRows = [
+    ['KEMENTERIAN KESIHATAN MALAYSIA'],
+    ['LAPORAN PENGGUNAAN HARIAN & BEBAN KERJA PEGAWAI FARMASI'],
+    ['Fasiliti', `${facility.facilityName} (${facility.facilityCode})`],
+    ['Tempoh Bulanan', report.monthLabel],
+    ['Tarikh Penggunaan Harian', report.targetDateIso],
+    ['Cap Masa Jana', generatedTs],
+    [''],
+    ['RINGKASAN BEBAN KERJA PEGAWAI FARMASI (BULANAN)', 'NILAI'],
+    ['Jumlah Transaksi Farmasi & Lejar', report.counts.totalTransactions],
+    ['Jumlah Sesi Pendispensan (DOT + DBB + Split + TCA)', report.counts.dispensingEvents],
+    ['- Sesi DOT Kaunter', report.counts.dotCount],
+    ['- Sesi DBB (Bawa Balik)', `${report.counts.dbbCount} sesi (${report.counts.dbbBottlesIssued} botol)`],
+    ['Jumlah Sirap Didispens Bulan Ini', `${report.counts.totalDispensedMl} ml (${report.counts.totalDispensedMg} mg)`],
+    ['Kelulusan Bypass DBB Farmasi', report.counts.bypassApprovals],
+    ['Borang Inden Stok Dihasilkan', report.counts.indentCount],
+    ['Penerimaan Stok Masuk (Merah)', `${report.counts.stockInCount} rekod (+${report.counts.stockInMl} ml)`],
+    ['Semakan Fizikal & Pelarasan Stok', report.counts.checkFoundAndAdjustments],
+    [''],
+    [`RINGKASAN PENGGUNAAN HARIAN (${d.dateIso})`, 'NILAI'],
+    ['Baki Pembukaan Hari (ml)', d.openingBalanceMl],
+    ['Stok Masuk Hari Ini (ml)', d.stockInMl],
+    ['Pengeluaran DOT (ml)', `${d.dotVolumeMl} ml (${d.dotCount} sesi)`],
+    ['Pengeluaran DBB (ml / Botol)', `${d.dbbVolumeMl} ml (${d.dbbBottles} botol)`],
+    ['Pengeluaran Split Dose (ml)', `${d.splitVolumeMl} ml (${d.splitCount} sesi)`],
+    ['Pengeluaran TCA Agensi Lain (ml)', `${d.tcaVolumeMl} ml (${d.tcaBottles} botol)`],
+    ['Pelarasan Stok Kurang (ml)', d.adjustmentOutMl],
+    ['Baki Akhir Tarikh Dipilih (ml)', d.closingBalanceMl],
+    ['Baki Stok Semasa Live Sistem (ml / mg)', `${d.liveBalanceMl} ml (${d.liveBalanceMg} mg)`],
+  ];
+  const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+  wsSummary['!cols'] = [{ wch: 48 }, { wch: 32 }];
+  XLSX.utils.book_append_sheet(wb, wsSummary, 'Beban Kerja Farmasi');
+
+  const lineHeader = [
+    'Bil',
+    'Cap Masa Rekod (MY)',
+    'Tarikh',
+    'Masa',
+    'Kategori Tugas Farmasi',
+    'No. Rujukan',
+    'Pesakit / Sasaran',
+    'Dos (mg)',
+    'Botol',
+    'Isipadu (ml)',
+    'Baki Selepas (ml)',
+    'Butiran Transaksi',
+    'Pegawai Farmasi / Staf',
+  ];
+  const lineRows = report.items.map((item, idx) => [
+    idx + 1,
+    formatTimestampMY(item.recordedAtTimestamp),
+    item.recordDate,
+    item.recordTime,
+    item.category,
+    item.referenceNo,
+    item.patientOrTarget,
+    item.doseMg ?? '—',
+    item.bottlesCount ?? '—',
+    item.volumeMl,
+    item.balanceAfterMl ?? '—',
+    item.details,
+    item.performedBy,
+  ]);
+
+  const wsLines = XLSX.utils.aoa_to_sheet([
+    ['LINE LISTING BEBAN KERJA PEGAWAI FARMASI & PENGGUNAAN LEJAR PSIKOTROPIK'],
+    [`Fasiliti: ${facility.facilityName}`, `Tempoh: ${report.monthLabel}`, `Dijana pada: ${generatedTs}`],
+    [],
+    lineHeader,
+    ...lineRows,
+  ]);
+  wsLines['!cols'] = [
+    { wch: 6 },
+    { wch: 18 },
+    { wch: 12 },
+    { wch: 8 },
+    { wch: 24 },
+    { wch: 22 },
+    { wch: 30 },
+    { wch: 10 },
+    { wch: 8 },
+    { wch: 12 },
+    { wch: 16 },
+    { wch: 44 },
+    { wch: 24 },
+  ];
+  XLSX.utils.book_append_sheet(wb, wsLines, 'Line Listing Farmasi');
+
+  XLSX.writeFile(
+    wb,
+    `Beban_Kerja_Farmasi_${report.year}_${String(report.month).padStart(2, '0')}.xlsx`,
+  );
+}
+
+

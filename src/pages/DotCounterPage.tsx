@@ -43,7 +43,7 @@ const REGIMEN_OPTIONS: {
   {
     id: 'DOT',
     shortTitle: '1. DOT',
-    subtitle: 'Dos harian di kaunter',
+    subtitle: 'Dos kaunter harian',
     icon: CheckCircle2,
   },
   {
@@ -55,7 +55,7 @@ const REGIMEN_OPTIONS: {
   {
     id: 'Split Dose',
     shortTitle: '3. Split Dose',
-    subtitle: 'Pagi & Petang/Malam',
+    subtitle: 'Pagi & Petang',
     icon: Split,
   },
   {
@@ -423,7 +423,7 @@ export const DotCounterPage: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari ID, No. KP atau Nama... (Tekan /)"
+            placeholder="Cari ID, No. KP atau Nama (/)"
             className="w-full rounded-lg border border-[#E2E8F0] py-2 pl-9 pr-3 text-sm focus:border-[#0F766E] focus:outline-none"
           />
         </div>
@@ -432,7 +432,7 @@ export const DotCounterPage: React.FC = () => {
           <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 text-[11px]">
             {[
               { id: 'all', label: `Semua (${allActiveCount})` },
-              { id: 'pending', label: 'Belum Selesai' },
+              { id: 'pending', label: 'Menunggu' },
               { id: 'missed', label: 'Tercicir ≥3h' },
             ].map((item) => (
               <button
@@ -622,7 +622,7 @@ export const DotCounterPage: React.FC = () => {
             >
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Langkah 1 · Pilih Kategori Regimen Pendispensan
+                  1. Kategori Regimen
                 </p>
                 <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
                   {REGIMEN_OPTIONS.map((opt) => {
@@ -664,7 +664,7 @@ export const DotCounterPage: React.FC = () => {
 
               <div className="space-y-4 border-t border-[#E2E8F0] pt-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Langkah 2 · Maklumat Dos &amp; Pencairan ({regimen})
+                  2. Dos &amp; Pencairan ({regimen})
                 </p>
 
                 {regimen === 'DOT & DBB (1-6 Botol)' && !dbbEligible && (
@@ -672,14 +672,14 @@ export const DotCounterPage: React.FC = () => {
                     <span>
                       {selectedPatient.dbbAssessment?.revokedReason ||
                         dbbEval?.blockingReasons[0] ||
-                        'Pesakit ini belum mempunyai kelayakan DBB (Lampiran 12). Sila lengkapkan Lampiran 12 atau mohon Bypass DBB dengan keizinan Pegawai Farmasi.'}
+                        'Pesakit belum layak DBB (Lampiran 12).'}
                     </span>
                     <button
                       type="button"
                       onClick={() => setActivePage('dbb')}
                       className="whitespace-nowrap rounded-lg bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700"
                     >
-                      Buka Modul DBB / Bypass Farmasi
+                      Buka Modul DBB
                     </button>
                   </div>
                 )}
@@ -1002,7 +1002,7 @@ export const DotCounterPage: React.FC = () => {
               </div>
 
               <div className="rounded-lg border border-[#E2E8F0] bg-slate-50 p-3.5 text-xs">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
                     <span className="text-slate-500">Jumlah Botol / Bahagian</span>
                     <p className="font-mono-tabular text-sm font-bold text-slate-900">
@@ -1010,9 +1010,31 @@ export const DotCounterPage: React.FC = () => {
                     </p>
                   </div>
                   <div>
-                    <span className="text-slate-500">Jumlah Sirap Ditolak Lejar</span>
+                    <span className="text-slate-500">Jumlah Ditolak Lejar</span>
                     <p className="font-mono-tabular text-sm font-bold text-[#0F766E]">
-                      {previewCalc.totalSyrupMl} ml
+                      {previewCalc.totalSyrupMl.toFixed(2)} ml
+                    </p>
+                    {regimen === 'DOT & DBB (1-6 Botol)' && (
+                      <p className="font-mono-tabular text-[11px] text-slate-500">
+                        DOT {Number((doseMg / strength).toFixed(2)).toFixed(2)} + DBB{' '}
+                        {Number((previewCalc.totalSyrupMl - doseMg / strength).toFixed(2)).toFixed(2)} ml
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Baki Lejar Live Selepas Dos</span>
+                    <p
+                      className={`font-mono-tabular text-sm font-bold ${
+                        currentLedgerMl - previewCalc.totalSyrupMl < 0
+                          ? 'text-[#E11D48]'
+                          : 'text-slate-900'
+                      }`}
+                    >
+                      {currentLedgerMl.toFixed(2)} →{' '}
+                      {Number(
+                        (currentLedgerMl - previewCalc.totalSyrupMl).toFixed(2),
+                      ).toFixed(2)}{' '}
+                      ml
                     </p>
                   </div>
                   <div>
@@ -1025,9 +1047,13 @@ export const DotCounterPage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-4">
-                <p className="text-xs text-slate-500">
-                  Stok sirap akan ditolak automatik daripada Lejar Psikotropik (Lampiran 22).
-                </p>
+                <button
+                  type="button"
+                  onClick={() => setActivePage('reference')}
+                  className="text-xs font-medium text-[#0F766E] hover:underline"
+                >
+                  Rujukan SOP &amp; Aliran Kerja
+                </button>
 
                 {(!alreadyDispensedToday &&
                   (regimen !== 'Request Due to TCA other agency' ||
@@ -1046,7 +1072,7 @@ export const DotCounterPage: React.FC = () => {
                       className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#E11D48] px-5 py-2.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <ShieldAlert className="h-4 w-4" />
-                      <span>Override Doktor &amp; Dispens ({regimen})</span>
+                      <span>Override Doktor &amp; Dispens</span>
                     </button>
                   ) : (
                     <button
@@ -1055,7 +1081,7 @@ export const DotCounterPage: React.FC = () => {
                       className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-slate-200 px-5 py-2.5 text-xs font-semibold text-slate-500 cursor-not-allowed"
                     >
                       <ShieldAlert className="h-4 w-4" />
-                      <span>Disekat — Perlu Pegawai Perubatan</span>
+                      <span>Perlu Pengesahan MO</span>
                     </button>
                   )
                 ) : (
@@ -1069,7 +1095,7 @@ export const DotCounterPage: React.FC = () => {
                     className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#0F766E] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#115E59] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <CheckCircle2 className="h-4 w-4" />
-                    <span>Sahkan &amp; Dispens ({regimen})</span>
+                    <span>Sahkan &amp; Dispens</span>
                   </button>
                 )}
               </div>

@@ -5,15 +5,55 @@ import { useFacilitySettings } from '../../hooks/useFacilitySettings';
 import { formatMalayDate, getTodayIsoDate } from '../../utils/dateFormatters';
 import type { AppPageId } from '../../types';
 
-const PAGE_TITLES: Record<AppPageId, string> = {
-  dashboard: 'Papan Pemuka Klinikal',
-  dot: 'Kaunter Pendispensan Harian (DOT)',
-  dbb: 'Modul Dos Bawa Balik (DBB)',
-  patients: 'Daftar & Profil Pesakit',
-  screening: 'Saringan Dadah, Makmal & Susulan',
-  ledger: 'Lejar Bahan Psikotropik (Lampiran 22)',
-  reports: 'Reten Bulanan, Insiden & Dokumen Rasmi',
-  settings: 'Tetapan Sistem & Pentadbiran',
+const PAGE_META: Record<
+  AppPageId,
+  { category: string; subCode: string; title: string }
+> = {
+  dashboard: {
+    category: '01. Operasi Klinikal',
+    subCode: '1.1',
+    title: 'Papan Pemuka & Kalendar Rawatan',
+  },
+  dot: {
+    category: '01. Operasi Klinikal',
+    subCode: '1.2',
+    title: 'Kaunter Pendispensan Harian (DOT)',
+  },
+  dbb: {
+    category: '01. Operasi Klinikal',
+    subCode: '1.3',
+    title: 'Pengurusan Dos Bawa Balik (DBB)',
+  },
+  patients: {
+    category: '02. Pesakit & Klinikal',
+    subCode: '2.1',
+    title: 'Daftar & Profil Pesakit',
+  },
+  screening: {
+    category: '02. Pesakit & Klinikal',
+    subCode: '2.2',
+    title: 'Saringan Makmal, Urin & Susulan Klinikal',
+  },
+  ledger: {
+    category: '03. Kawalan Stok',
+    subCode: '3.1',
+    title: 'Lejar Bahan Psikotropik (Lampiran 22)',
+  },
+  reports: {
+    category: '04. Pelaporan & Pentadbiran',
+    subCode: '4.1',
+    title: 'Laporan Operasi, Reten & Dokumen Rasmi',
+  },
+  settings: {
+    category: '04. Pelaporan & Pentadbiran',
+    subCode: '4.2',
+    title: 'Tetapan Sistem & Konfigurasi SOP',
+  },
+  reference: {
+    category: '05. Rujukan & Bantuan',
+    subCode: '5.1',
+    title: 'Rujukan Penggunaan & Aliran Kerja Sistem',
+  },
 };
 
 interface TopHeaderProps {
@@ -24,6 +64,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onOpenMobileMenu }) => {
   const { activePage, setActivePage } = useAppContext();
   const { facility } = useFacilitySettings();
   const today = formatMalayDate(getTodayIsoDate());
+  const meta = PAGE_META[activePage];
 
   return (
     <header
@@ -40,27 +81,44 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onOpenMobileMenu }) => {
           <Menu className="h-4 w-4" />
         </button>
         <div className="min-w-0">
-          <h1 className="truncate font-display text-base font-semibold text-slate-900 sm:text-lg">
-            {PAGE_TITLES[activePage]}
-          </h1>
-          <p className="truncate text-xs text-slate-500">
+          <p className="truncate text-[11px] font-medium text-slate-500">
+            <span className="font-semibold text-[#0F766E]">{meta.category}</span>
+            <span className="mx-1.5" aria-hidden="true">
+              /
+            </span>
+            <span className="font-mono-tabular">{meta.subCode}</span>
+            <span className="mx-1.5" aria-hidden="true">
+              ·
+            </span>
             <span>{facility.facilityName}</span>
             <span className="mx-1.5" aria-hidden="true">
               ·
             </span>
             <span className="tabular-nums">{today}</span>
           </p>
+          <h1 className="truncate font-display text-base font-semibold text-slate-900 sm:text-lg">
+            {meta.title}
+          </h1>
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5 shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
+        {activePage !== 'reference' && (
+          <button
+            type="button"
+            onClick={() => setActivePage('reference')}
+            className="whitespace-nowrap shrink-0 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+          >
+            Rujukan Sistem
+          </button>
+        )}
         {activePage !== 'dot' && (
           <button
             type="button"
             onClick={() => setActivePage('dot')}
             className="whitespace-nowrap shrink-0 rounded-lg bg-[#0F766E] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#115E59]"
           >
-            Buka Kaunter DOT
+            Kaunter DOT
           </button>
         )}
       </div>

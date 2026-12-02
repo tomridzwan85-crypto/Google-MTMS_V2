@@ -14,6 +14,7 @@ import { PatientRegistryPage } from './pages/PatientRegistryPage';
 import { PsychotropicLedgerPage } from './pages/PsychotropicLedgerPage';
 import { ReportsDocumentsPage } from './pages/ReportsDocumentsPage';
 import { ScreeningLabPage } from './pages/ScreeningLabPage';
+import { SystemReferencePage } from './pages/SystemReferencePage';
 import { SystemSettingsPage } from './pages/SystemSettingsPage';
 
 const MainRouter: React.FC = () => {
@@ -42,6 +43,8 @@ const MainRouter: React.FC = () => {
         return <ReportsDocumentsPage />;
       case 'settings':
         return <SystemSettingsPage />;
+      case 'reference':
+        return <SystemReferencePage />;
       default:
         return <DashboardPage />;
     }

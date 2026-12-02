@@ -35,9 +35,9 @@ export const SystemSettingsPage: React.FC = () => {
       <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E2E8F0] bg-white p-2">
         {[
           { id: 'fasiliti', label: 'Profil Fasiliti' },
-          { id: 'staf', label: 'Pengurusan Staf (RBAC)' },
-          { id: 'sop', label: 'Konfigurasi SOP & LFT' },
-          { id: 'sandaran', label: 'Sandaran, Data Demo & Integriti' },
+          { id: 'staf', label: 'Staf & Akses' },
+          { id: 'sop', label: 'Konfigurasi SOP' },
+          { id: 'sandaran', label: 'Sandaran & Integriti' },
         ].map((tab) => (
           <button
             key={tab.id}

@@ -2,6 +2,7 @@ import type {
   AuthSession,
   MtmsDatabase,
   Patient,
+  PsychotropicIndentRecord,
   PsychotropicLedgerEntry,
   StaffUser,
 } from '../types';
@@ -44,7 +45,10 @@ export function runSystemIntegrityCheck(db: MtmsDatabase): IntegrityCheckItem[] 
 
   const sortedLedger = [...db.psychotropicLedger].sort((a, b) => {
     const d = a.entryDate.localeCompare(b.entryDate);
-    return d !== 0 ? d : a.createdAt.localeCompare(b.createdAt);
+    if (d !== 0) return d;
+    const t = (a.entryTime || '').localeCompare(b.entryTime || '');
+    if (t !== 0) return t;
+    return a.createdAt.localeCompare(b.createdAt);
   });
 
   let runningBalance = 0;
@@ -147,6 +151,7 @@ export function importDatabaseJson(
     patients: parsed.patients,
     dispensingRecords: parsed.dispensingRecords || [],
     psychotropicLedger: parsed.psychotropicLedger || [],
+    psychotropicIndents: parsed.psychotropicIndents || [],
     dailyReconciliations: parsed.dailyReconciliations || [],
     urineTests: parsed.urineTests || [],
     labScreenings: parsed.labScreenings || [],
@@ -154,6 +159,7 @@ export function importDatabaseJson(
     clinicalAssessments: parsed.clinicalAssessments || [],
     incidentReports: parsed.incidentReports || [],
     officialDocumentLogs: parsed.officialDocumentLogs || [],
+    adminReferrals: parsed.adminReferrals || [],
     auditLogs: parsed.auditLogs || [],
   };
 
@@ -800,12 +806,53 @@ export function loadComprehensiveDemoData(
     },
   ];
 
+  const demoIndents: PsychotropicIndentRecord[] = [
+    {
+      id: 'ind_demo_1',
+      indentNo: 'IND-2026-001',
+      indentDate: addDaysToIsoDate(today, -16),
+      supplierName: 'Stor Perubatan Negeri Melaka',
+      requestedBottles1L: 2,
+      requestedVolumeMl: 2000,
+      requestedStrengthMg: 10000,
+      stockBalanceAtIndentMl: 420,
+      reasonNotes: 'Tambahan stok bulanan klinik (2 botol 1000ml Sirap Methadone HCl 5mg/ml).',
+      status: 'Diterima',
+      requestedBy: 'Hakim bin Zulkifli (PF)',
+      approvedBy: 'Hakim bin Zulkifli (PF)',
+      receivedDate: addDaysToIsoDate(today, -15),
+      receivedVolumeMl: 2000,
+      receivedReferenceNo: 'INV-KKM-2026-081',
+      receivedBatchNo: 'KKM-2026-MTD01',
+      ledgerEntryId: 'ldg_demo_open',
+      createdAt: `${addDaysToIsoDate(today, -16)}T09:00:00.000Z`,
+      updatedAt: `${addDaysToIsoDate(today, -15)}T08:00:00.000Z`,
+    },
+    {
+      id: 'ind_demo_2',
+      indentNo: 'IND-2026-002',
+      indentDate: today,
+      supplierName: 'Stor Perubatan Negeri / Farmasi Logistik',
+      requestedBottles1L: 2,
+      requestedVolumeMl: 2000,
+      requestedStrengthMg: 10000,
+      stockBalanceAtIndentMl: 1931,
+      reasonNotes: 'Stok penimbal bulanan untuk menampung keperluan DOT & DBB pesakit aktif.',
+      status: 'Menunggu Penerimaan',
+      requestedBy: 'Hakim bin Zulkifli (PF)',
+      approvedBy: 'Hakim bin Zulkifli (PF)',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+
   const nextDb: MtmsDatabase = {
     ...currentDb,
     users: demoStaff,
     patients: demoPatients,
     dispensingRecords: demoDispensing,
     psychotropicLedger: demoLedger,
+    psychotropicIndents: demoIndents,
     dailyReconciliations: [],
     urineTests: demoUrine,
     labScreenings: demoLabs,

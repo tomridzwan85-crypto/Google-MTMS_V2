@@ -2,9 +2,10 @@ import React from 'react';
 import {
   Activity,
   BookOpen,
+  CalendarDays,
   ClipboardCheck,
   FileBarChart2,
-  LayoutDashboard,
+  HelpCircle,
   LogOut,
   PackageCheck,
   Settings,
@@ -23,61 +24,113 @@ interface SidebarProps {
 
 interface NavItem {
   id: AppPageId;
+  subCode: string;
   label: string;
   subtitle: string;
   icon: React.ReactNode;
   adminOnly?: boolean;
 }
 
-const NAV_ITEMS: NavItem[] = [
+interface NavFilingGroup {
+  groupCode: string;
+  groupTitle: string;
+  items: NavItem[];
+}
+
+const NAV_FILING_GROUPS: NavFilingGroup[] = [
   {
-    id: 'dashboard',
-    label: 'Papan Pemuka',
-    subtitle: 'Ringkasan harian',
-    icon: <LayoutDashboard className="h-4 w-4 shrink-0" />,
+    groupCode: '01',
+    groupTitle: 'Operasi Klinikal',
+    items: [
+      {
+        id: 'dashboard',
+        subCode: '1.1',
+        label: 'Papan Pemuka',
+        subtitle: 'Kalendar rawatan bulanan',
+        icon: <CalendarDays className="h-4 w-4 shrink-0" />,
+      },
+      {
+        id: 'dot',
+        subCode: '1.2',
+        label: 'Kaunter DOT',
+        subtitle: 'DOT, Split Dose & TCA',
+        icon: <ClipboardCheck className="h-4 w-4 shrink-0" />,
+      },
+      {
+        id: 'dbb',
+        subCode: '1.3',
+        label: 'Dos Bawa Balik',
+        subtitle: 'Lamp. 12, 13 & Bypass',
+        icon: <PackageCheck className="h-4 w-4 shrink-0" />,
+      },
+    ],
   },
   {
-    id: 'dot',
-    label: 'Kaunter DOT',
-    subtitle: 'Pendispensan harian',
-    icon: <ClipboardCheck className="h-4 w-4 shrink-0" />,
+    groupCode: '02',
+    groupTitle: 'Pesakit & Klinikal',
+    items: [
+      {
+        id: 'patients',
+        subCode: '2.1',
+        label: 'Daftar Pesakit',
+        subtitle: 'Profil & preskripsi',
+        icon: <Users className="h-4 w-4 shrink-0" />,
+      },
+      {
+        id: 'screening',
+        subCode: '2.2',
+        label: 'Saringan & Makmal',
+        subtitle: 'Urin, LFT, TB, EKG & MO',
+        icon: <Activity className="h-4 w-4 shrink-0" />,
+      },
+    ],
   },
   {
-    id: 'dbb',
-    label: 'Dos Bawa Balik (DBB)',
-    subtitle: 'Lampiran 12 & 13',
-    icon: <PackageCheck className="h-4 w-4 shrink-0" />,
+    groupCode: '03',
+    groupTitle: 'Kawalan Stok',
+    items: [
+      {
+        id: 'ledger',
+        subCode: '3.1',
+        label: 'Lejar Psikotropik',
+        subtitle: 'Lampiran 22 & imbangan',
+        icon: <BookOpen className="h-4 w-4 shrink-0" />,
+      },
+    ],
   },
   {
-    id: 'patients',
-    label: 'Daftar Pesakit',
-    subtitle: 'Profil & preskripsi',
-    icon: <Users className="h-4 w-4 shrink-0" />,
+    groupCode: '04',
+    groupTitle: 'Pelaporan & Pentadbiran',
+    items: [
+      {
+        id: 'reports',
+        subCode: '4.1',
+        label: 'Laporan & Dokumen',
+        subtitle: 'Harian, Reten & Rasmi',
+        icon: <FileBarChart2 className="h-4 w-4 shrink-0" />,
+      },
+      {
+        id: 'settings',
+        subCode: '4.2',
+        label: 'Tetapan Sistem',
+        subtitle: 'Fasiliti, staf & SOP',
+        icon: <Settings className="h-4 w-4 shrink-0" />,
+        adminOnly: true,
+      },
+    ],
   },
   {
-    id: 'screening',
-    label: 'Saringan & Makmal',
-    subtitle: '5-Strip, LFT, TB & EKG',
-    icon: <Activity className="h-4 w-4 shrink-0" />,
-  },
-  {
-    id: 'ledger',
-    label: 'Lejar Psikotropik',
-    subtitle: 'Lampiran 22 (Dakwat Merah/Hitam)',
-    icon: <BookOpen className="h-4 w-4 shrink-0" />,
-  },
-  {
-    id: 'reports',
-    label: 'Laporan & Dokumen',
-    subtitle: 'Reten 24A/24B, Insiden & Audit',
-    icon: <FileBarChart2 className="h-4 w-4 shrink-0" />,
-  },
-  {
-    id: 'settings',
-    label: 'Tetapan Sistem',
-    subtitle: 'Fasiliti, Staf & SOP',
-    icon: <Settings className="h-4 w-4 shrink-0" />,
-    adminOnly: true,
+    groupCode: '05',
+    groupTitle: 'Rujukan & Bantuan',
+    items: [
+      {
+        id: 'reference',
+        subCode: '5.1',
+        label: 'Rujukan & Workflow',
+        subtitle: 'Panduan, SOP & Admin',
+        icon: <HelpCircle className="h-4 w-4 shrink-0" />,
+      },
+    ],
   },
 ];
 
@@ -88,10 +141,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { activePage, setActivePage } = useAppContext();
   const { session, permissions, logout } = useAuth();
   const { facility } = useFacilitySettings();
-
-  const visibleItems = NAV_ITEMS.filter(
-    (item) => !item.adminOnly || permissions.canAccessSettings,
-  );
 
   const handleSelect = (page: AppPageId) => {
     setActivePage(page);
@@ -126,36 +175,64 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        {visibleItems.map((item) => {
-          const isActive = activePage === item.id;
+      {/* Hierarchical Filing Navigation: Kategori Besar -> Sub-Kategori */}
+      <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
+        {NAV_FILING_GROUPS.map((group) => {
+          const visibleItems = group.items.filter(
+            (item) => !item.adminOnly || permissions.canAccessSettings,
+          );
+          if (visibleItems.length === 0) return null;
+
           return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleSelect(item.id)}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
-                isActive
-                  ? 'bg-[#0F766E] text-white'
-                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              <span className={isActive ? 'text-white' : 'text-slate-500'}>
-                {item.icon}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium leading-tight whitespace-nowrap">
-                  {item.label}
-                </p>
-                <p
-                  className={`mt-0.5 truncate text-[11px] ${
-                    isActive ? 'text-teal-100' : 'text-slate-400'
-                  }`}
-                >
-                  {item.subtitle}
-                </p>
+            <div key={group.groupCode} className="space-y-1">
+              <div className="flex items-center gap-1.5 px-2.5 pb-1">
+                <span className="font-mono-tabular text-[11px] font-bold text-[#0F766E]">
+                  {group.groupCode}.
+                </span>
+                <span className="truncate text-[11px] font-bold tracking-wide text-slate-500">
+                  {group.groupTitle}
+                </span>
               </div>
-            </button>
+
+              {visibleItems.map((item) => {
+                const isActive = activePage === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelect(item.id)}
+                    className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                      isActive
+                        ? 'bg-[#0F766E] text-white'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    <span className={isActive ? 'text-white' : 'text-slate-500'}>
+                      {item.icon}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold leading-tight whitespace-nowrap">
+                        <span
+                          className={`mr-1 font-mono-tabular ${
+                            isActive ? 'text-teal-100' : 'text-slate-400'
+                          }`}
+                        >
+                          {item.subCode}
+                        </span>
+                        {item.label}
+                      </p>
+                      <p
+                        className={`mt-0.5 truncate text-[10px] ${
+                          isActive ? 'text-teal-100' : 'text-slate-400'
+                        }`}
+                      >
+                        {item.subtitle}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           );
         })}
       </nav>
@@ -181,7 +258,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      <aside className="no-print hidden w-[264px] shrink-0 lg:block">
+      <aside className="no-print hidden w-[272px] shrink-0 lg:block">
         <div className="sticky top-0 h-screen">{navContent}</div>
       </aside>
 
@@ -191,7 +268,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="fixed inset-0 bg-slate-900/40"
             onClick={onCloseMobile}
           />
-          <aside className="relative z-50 h-full w-[272px] max-w-[85vw]">
+          <aside className="relative z-50 h-full w-[276px] max-w-[85vw]">
             {navContent}
           </aside>
         </div>

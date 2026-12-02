@@ -17,6 +17,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useFacilitySettings } from '../hooks/useFacilitySettings';
 import { useToast } from '../hooks/useToast';
 import { dispenseDbbSupply, saveDbbAssessment } from '../services/dbbService';
+import { getCurrentLedgerBalanceMl } from '../services/ledgerService';
 import { recordOfficialDocumentIssued } from '../services/reportsService';
 import type { DbbAssessment, DbbMode, DispensingRecord } from '../types';
 import { calculateDbbDispensing } from '../utils/dbbCalculator';
@@ -65,6 +66,7 @@ export const DbbModulePage: React.FC = () => {
     activePatients.find((p) => p.id === selectedPatientId) || null;
 
   const today = getTodayIsoDate();
+  const currentLedgerMl = getCurrentLedgerBalanceMl(db.psychotropicLedger);
 
   const dbbEval = useMemo(() => {
     if (!patient) return null;
@@ -348,7 +350,7 @@ export const DbbModulePage: React.FC = () => {
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Pendispensan DBB &amp; Label
+            Pendispensan &amp; Label
           </button>
           <button
             type="button"
@@ -370,7 +372,7 @@ export const DbbModulePage: React.FC = () => {
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Bypass DBB (TCA / Peribadi · Farmasi)
+            Bypass Farmasi
           </button>
         </div>
       </div>
@@ -451,15 +453,15 @@ export const DbbModulePage: React.FC = () => {
                 <div className="space-y-1 flex-1 min-w-[220px]">
                   <p className="font-semibold">
                     {patient.dbbAssessment?.revokedReason
-                      ? 'Kelayakan DBB Ditarik Balik — Pesakit Perlu Mula Semula Tempoh 90 Hari Pertama'
+                      ? 'Kelayakan DBB Ditarik Balik — Kitaran 90 Hari Ditetap Semula'
                       : !dbbEval.isEligibleByLaw
-                        ? 'Pesakit Belum Memenuhi Syarat Undang-Undang Kelayakan DBB (90 Hari + Min 3 Urin Negatif)'
-                        : 'Pesakit Layak Secara Undang-Undang — Sila Sahkan Kelulusan Lampiran 12'}
+                        ? 'Belum Memenuhi Syarat DBB (90 Hari & 3 Urin Negatif)'
+                        : 'Sahkan Kelulusan Lampiran 12'}
                   </p>
                   <p>
                     {patient.dbbAssessment?.revokedReason ||
                       dbbEval.blockingReasons[0] ||
-                      `Pesakit telah mencapai kelayakan ${dbbEval.maxEligibleBottles} botol. Lengkapkan Senarai Semak Kestabilan (Lampiran 12).`}
+                      `Layak sehingga ${dbbEval.maxEligibleBottles} botol. Lengkapkan Lampiran 12.`}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -468,7 +470,7 @@ export const DbbModulePage: React.FC = () => {
                     onClick={() => setActiveTab('bypass')}
                     className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-800 hover:bg-slate-50"
                   >
-                    Bypass DBB (Farmasi)
+                    Bypass Farmasi
                   </button>
                   <button
                     type="button"
@@ -480,7 +482,7 @@ export const DbbModulePage: React.FC = () => {
                         : 'bg-amber-600 hover:bg-amber-700'
                     }`}
                   >
-                    Buka Lampiran 12
+                    Lampiran 12
                   </button>
                 </div>
               </div>
@@ -494,11 +496,11 @@ export const DbbModulePage: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <PackageCheck className="h-5 w-5 text-[#0F766E]" />
                   <h3 className="font-display text-base font-semibold text-slate-900">
-                    Borang Pendispensan Dos Bawa Balik (DBB)
+                    Pendispensan Dos Bawa Balik (DBB)
                   </h3>
                 </div>
                 <span className="font-mono-tabular text-[11px] font-medium text-slate-500">
-                  Min {DBB_MIN_BOTTLES} Botol · Maks {DBB_MAX_BOTTLES} Botol
+                  Min {DBB_MIN_BOTTLES} · Maks {DBB_MAX_BOTTLES} Botol
                 </span>
               </div>
 
@@ -547,7 +549,7 @@ export const DbbModulePage: React.FC = () => {
               </div>
 
               <div className="rounded-lg border border-[#E2E8F0] bg-slate-50 p-4 text-xs space-y-2">
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                   <div>
                     <span className="text-slate-500">Bilangan Botol DBB</span>
                     <p
@@ -568,6 +570,19 @@ export const DbbModulePage: React.FC = () => {
                     <span className="text-slate-500">Jumlah Sirap (Lejar)</span>
                     <p className="font-mono-tabular text-sm font-bold text-[#0F766E]">
                       {calc.totalSyrupMl} ml
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Baki Lejar Live</span>
+                    <p
+                      className={`font-mono-tabular text-sm font-bold ${
+                        currentLedgerMl - calc.totalSyrupMl < 0
+                          ? 'text-[#E11D48]'
+                          : 'text-slate-900'
+                      }`}
+                    >
+                      {currentLedgerMl.toFixed(2)} →{' '}
+                      {Number((currentLedgerMl - calc.totalSyrupMl).toFixed(2)).toFixed(2)} ml
                     </p>
                   </div>
                   <div>
@@ -623,7 +638,7 @@ export const DbbModulePage: React.FC = () => {
                   className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
                   <Printer className="h-3.5 w-3.5 text-[#0F766E]" />
-                  <span>Pratonton &amp; Cetak Slip Pemulangan Botol</span>
+                  <span>Slip Pemulangan Botol</span>
                 </button>
                 <button
                   type="submit"
@@ -634,9 +649,7 @@ export const DbbModulePage: React.FC = () => {
                   }
                   className="whitespace-nowrap rounded-lg bg-[#0F766E] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#115E59] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {usingBypass
-                    ? 'Dispens Bypass DBB & Tolak Lejar'
-                    : 'Dispens DBB & Tolak Lejar'}
+                  Dispens DBB &amp; Tolak Lejar
                 </button>
               </div>
             </form>

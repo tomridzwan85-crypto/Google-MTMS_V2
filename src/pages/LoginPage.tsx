@@ -111,7 +111,7 @@ export const LoginPage: React.FC = () => {
               type="submit"
               className="w-full whitespace-nowrap rounded-lg bg-[#0F766E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#115E59]"
             >
-              Log Masuk ke Sistem
+              Log Masuk
             </button>
           </form>
 
@@ -121,7 +121,7 @@ export const LoginPage: React.FC = () => {
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E]" />
                 <div>
                   <p className="font-medium text-slate-800">
-                    Akses Pentadbir Lalai (Ujian Awal)
+                    Akses Pentadbir Lalai
                   </p>
                   <p className="mt-0.5 font-mono-tabular">
                     Pengguna: <strong>admin</strong> · Kata Laluan:{' '}
@@ -149,7 +149,7 @@ export const LoginPage: React.FC = () => {
         </div>
 
         <p className="text-center text-[11px] text-slate-500">
-          Berpandukan SOP Rawatan Methadone KKM (Edisi ke-2, Mei 2016) &amp; Akta Racun 1952 · Storan Luar Talian (<span className="font-mono-tabular">mtms_db_v1</span>)
+          Kementerian Kesihatan Malaysia · SOP Rawatan Methadone (Edisi ke-2) &amp; Akta Racun 1952
         </p>
       </div>
     </div>

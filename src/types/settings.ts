@@ -41,6 +41,29 @@ export interface AuditLogEntry {
     | 'Lejar'
     | 'Saringan'
     | 'Laporan'
+    | 'Rujukan'
     | 'Sistem';
   details: string;
 }
+
+export type AdminReferralCategory =
+  | 'Akses & Kata Laluan'
+  | 'Konfigurasi SOP & Had Dos'
+  | 'Pembetulan Lejar & Stok'
+  | 'Rekod Pesakit & DBB'
+  | 'Teknikal & Sandaran';
+
+export interface AdminReferralTicket {
+  id: string;
+  createdAt: string;
+  reportedByName: string;
+  reportedByRole: string;
+  category: AdminReferralCategory;
+  module: string;
+  description: string;
+  status: 'Menunggu Admin' | 'Selesai';
+  adminAdjustmentNote?: string;
+  resolvedBy?: string;
+  resolvedAt?: string;
+}
+

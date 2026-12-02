@@ -173,10 +173,10 @@ export const ScreeningLabPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1">
           {[
-            { id: 'tugas', label: `Senarai Tugas & Jadual (${dynamicTasks.length})` },
-            { id: 'urin', label: 'Saringan Dadah 5-Strip (Lamp. 11)' },
-            { id: 'makmal', label: 'LFT, Makmal & Saringan TB' },
-            { id: 'ekg', label: 'EKG (QTc) & Susulan Klinikal' },
+            { id: 'tugas', label: `Tugasan (${dynamicTasks.length})` },
+            { id: 'urin', label: 'Urin 5-Strip' },
+            { id: 'makmal', label: 'Makmal & TB' },
+            { id: 'ekg', label: 'EKG & Susulan MO' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -197,14 +197,9 @@ export const ScreeningLabPage: React.FC = () => {
       {activeTab === 'tugas' && (
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-5">
           <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="font-display text-base font-semibold text-slate-900">
-                Senarai Tugas Saringan &amp; Jadual Dinamik Mengikut Fasa
-              </h2>
-              <p className="text-xs text-slate-500">
-                Klik &ldquo;Tindakan&rdquo; pada mana-mana baris untuk membuka borang pesakit berkaitan secara terus.
-              </p>
-            </div>
+            <h2 className="font-display text-base font-semibold text-slate-900">
+              Senarai Tugasan Saringan
+            </h2>
             <CalendarCheck2 className="h-5 w-5 text-[#0F766E]" />
           </div>
 

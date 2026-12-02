@@ -115,7 +115,7 @@ export const PatientRegistryPage: React.FC = () => {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari No. ID Methadone, No. KP/Pasport, Nama, atau Telefon..."
+              placeholder="Cari ID, No. KP, Nama atau Telefon..."
               className="w-full rounded-lg border border-[#E2E8F0] py-2 pl-9 pr-3 text-sm focus:border-[#0F766E] focus:outline-none"
             />
           </div>
@@ -158,7 +158,7 @@ export const PatientRegistryPage: React.FC = () => {
             className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#115E59]"
           >
             <Plus className="h-4 w-4" />
-            <span>Daftar Pesakit Baru</span>
+            <span>Daftar Pesakit</span>
           </button>
         )}
       </div>
@@ -189,7 +189,7 @@ export const PatientRegistryPage: React.FC = () => {
                 <th className="px-4 py-3 font-medium">Fasa</th>
                 <th className="px-4 py-3 font-medium text-right">Dos</th>
                 <th className="px-4 py-3 font-medium">Tamat Preskripsi</th>
-                <th className="px-4 py-3 font-medium">Status &amp; Bendera</th>
+                <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium text-right">Tindakan</th>
               </tr>
             </thead>

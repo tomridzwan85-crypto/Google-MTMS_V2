@@ -1,8 +1,17 @@
 import type { StaffUser, AuthSession } from './auth';
-import type { FacilitySettings, SopConfig, AuditLogEntry } from './settings';
+import type {
+  FacilitySettings,
+  SopConfig,
+  AuditLogEntry,
+  AdminReferralTicket,
+} from './settings';
 import type { Patient } from './patient';
 import type { DispensingRecord } from './dispensing';
-import type { PsychotropicLedgerEntry, DailyReconciliation } from './ledger';
+import type {
+  PsychotropicLedgerEntry,
+  DailyReconciliation,
+  PsychotropicIndentRecord,
+} from './ledger';
 import type {
   UrineTestRecord,
   LabScreeningRecord,
@@ -28,6 +37,7 @@ export interface MtmsDatabase {
   patients: Patient[];
   dispensingRecords: DispensingRecord[];
   psychotropicLedger: PsychotropicLedgerEntry[];
+  psychotropicIndents: PsychotropicIndentRecord[];
   dailyReconciliations: DailyReconciliation[];
   urineTests: UrineTestRecord[];
   labScreenings: LabScreeningRecord[];
@@ -35,6 +45,7 @@ export interface MtmsDatabase {
   clinicalAssessments: ClinicalAssessment[];
   incidentReports: IncidentReport[];
   officialDocumentLogs: OfficialDocumentLog[];
+  adminReferrals: AdminReferralTicket[];
   auditLogs: AuditLogEntry[];
 }
 
@@ -46,7 +57,8 @@ export type AppPageId =
   | 'screening'
   | 'ledger'
   | 'reports'
-  | 'settings';
+  | 'settings'
+  | 'reference';
 
 export type ToastType = 'success' | 'warning' | 'error' | 'info';
 

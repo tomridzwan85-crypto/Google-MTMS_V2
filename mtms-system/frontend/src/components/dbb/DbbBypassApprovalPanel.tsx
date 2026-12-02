@@ -227,37 +227,21 @@ export const DbbBypassApprovalPanel: React.FC<DbbBypassApprovalPanelProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Penerangan Undang-Undang Sistem Bypass DBB */}
-      <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-4 text-xs text-slate-800 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-semibold text-[#0F766E]">
-            <ShieldCheck className="h-4 w-4 shrink-0" />
-            <span>
-              Undang-Undang Sistem · Bypass Kelulusan DBB (TCA / Perjalanan Mendesak / Peribadi)
-            </span>
-          </div>
-          <span className="font-mono-tabular text-[11px] font-semibold text-[#0F766E]">
-            Min {DBB_MIN_BOTTLES} Botol · Maks {DBB_MAX_BOTTLES} Botol
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/50 px-4 py-3 text-xs text-slate-800">
+        <div className="flex items-center gap-2 font-semibold text-[#0F766E]">
+          <ShieldCheck className="h-4 w-4 shrink-0" />
+          <span>
+            Bypass DBB · Keizinan Pegawai Farmasi · Min {DBB_MIN_BOTTLES} – Maks{' '}
+            {DBB_MAX_BOTTLES} Botol
           </span>
         </div>
-        <ul className="list-disc space-y-1 pl-5 text-[11px] text-slate-700">
-          <li>
-            Pesakit yang belum mencapai kitaran 90 hari / 3 urin negatif boleh memohon bekalan DBB beberapa hari sekiranya menunjukkan{' '}
-            <strong>bukti sah kepada petugas</strong> bagi urusan{' '}
-            <strong>TCA</strong>, <strong>Perjalanan Mendesak</strong>, atau{' '}
-            <strong>Perkara Peribadi</strong> bersama alasan <strong>Amalan</strong>.
-          </li>
-          <li>
-            <strong>Sekatan Kuasa Mutlak:</strong> Semua kelulusan Bypass DBB{' '}
-            <strong>hanya boleh diluluskan dengan keizinan Pegawai Farmasi bertugas</strong>{' '}
-            (sama ada log masuk terus sebagai Pegawai Farmasi atau pengesahan kata laluan Pegawai Farmasi bertugas di kaunter).
-          </li>
-          <li>
-            Kelulusan akan menjana secara automatik{' '}
-            <strong>Slip Persetujuan Mengembalikan Botol Yang Telah Dibekalkan</strong>{' '}
-            dan merekodkan transaksi ke dalam <strong>AuditLog</strong>.
-          </li>
-        </ul>
+        <button
+          type="button"
+          onClick={() => setActivePage('reference')}
+          className="font-medium text-[#0F766E] hover:underline"
+        >
+          Rujuk SOP DBB &amp; Bypass
+        </button>
       </div>
 
       {expired && (
@@ -350,14 +334,9 @@ export const DbbBypassApprovalPanel: React.FC<DbbBypassApprovalPanelProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
           <div className="flex items-center gap-2">
             <FileCheck2 className="h-5 w-5 text-[#0F766E]" />
-            <div>
-              <h3 className="font-display text-base font-semibold text-slate-900">
-                Borang Permohonan &amp; Keizinan Bypass Kelulusan DBB
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                Rekod bukti TCA / Perjalanan Mendesak / Perkara Peribadi, alasan Amalan, bilangan botol (1–6), dan keizinan Pegawai Farmasi bertugas.
-              </p>
-            </div>
+            <h3 className="font-display text-base font-semibold text-slate-900">
+              Permohonan &amp; Keizinan Bypass DBB
+            </h3>
           </div>
           <button
             type="button"
@@ -365,7 +344,7 @@ export const DbbBypassApprovalPanel: React.FC<DbbBypassApprovalPanelProps> = ({
             className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <Printer className="h-3.5 w-3.5 text-[#0F766E]" />
-            <span>Pratonton Slip Pemulangan Botol</span>
+            <span>Slip Pemulangan Botol</span>
           </button>
         </div>
 
@@ -621,9 +600,13 @@ export const DbbBypassApprovalPanel: React.FC<DbbBypassApprovalPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-4">
-          <p className="text-xs text-slate-500">
-            Semua kelulusan Bypass DBB dan pengeluaran slip pemulangan botol direkodkan dalam Log Audit Sistem.
-          </p>
+          <button
+            type="button"
+            onClick={() => setActivePage('reference')}
+            className="text-xs font-medium text-[#0F766E] hover:underline"
+          >
+            Rujuk SOP &amp; Log Audit
+          </button>
           <button
             type="submit"
             disabled={
@@ -633,7 +616,7 @@ export const DbbBypassApprovalPanel: React.FC<DbbBypassApprovalPanelProps> = ({
             className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#0F766E] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#115E59] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ShieldCheck className="h-4 w-4" />
-            <span>Luluskan Bypass DBB &amp; Jana Slip Botol</span>
+            <span>Luluskan Bypass &amp; Jana Slip</span>
           </button>
         </div>
       </form>

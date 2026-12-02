@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PackagePlus, X } from 'lucide-react';
+import type { PsychotropicIndentRecord } from '../../types';
 import { getTodayIsoDate } from '../../utils/dateFormatters';
 
 interface StockInModalProps {
   open: boolean;
+  initialIndent?: PsychotropicIndentRecord | null;
   onClose: () => void;
   onSubmit: (payload: {
     volumeMl: number;
@@ -12,11 +14,13 @@ interface StockInModalProps {
     expiryDate: string;
     entryDate: string;
     notes: string;
+    indentId?: string;
   }) => void;
 }
 
 export const StockInModal: React.FC<StockInModalProps> = ({
   open,
+  initialIndent,
   onClose,
   onSubmit,
 }) => {
@@ -26,6 +30,23 @@ export const StockInModal: React.FC<StockInModalProps> = ({
   const [expiryDate, setExpiryDate] = useState('2027-12-31');
   const [entryDate, setEntryDate] = useState(getTodayIsoDate());
   const [notes, setNotes] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setEntryDate(getTodayIsoDate());
+    if (initialIndent) {
+      setVolumeMl(initialIndent.requestedVolumeMl);
+      setReferenceNo(initialIndent.indentNo);
+      setNotes(
+        `Penerimaan daripada Inden ${initialIndent.indentNo} (${initialIndent.supplierName})`,
+      );
+    } else {
+      setVolumeMl(1000);
+      setReferenceNo('');
+      setNotes('');
+    }
+    setBatchNo('');
+  }, [open, initialIndent]);
 
   if (!open) return null;
 
@@ -40,6 +61,7 @@ export const StockInModal: React.FC<StockInModalProps> = ({
       expiryDate,
       entryDate,
       notes,
+      indentId: initialIndent?.id,
     });
     setReferenceNo('');
     setBatchNo('');

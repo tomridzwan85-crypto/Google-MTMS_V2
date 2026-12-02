@@ -178,6 +178,7 @@ export function createInitialDatabase(): MtmsDatabase {
     patients: [],
     dispensingRecords: [],
     psychotropicLedger: [createOpeningLedgerEntry()],
+    psychotropicIndents: [],
     dailyReconciliations: [],
     urineTests: [],
     labScreenings: [],
@@ -185,6 +186,7 @@ export function createInitialDatabase(): MtmsDatabase {
     clinicalAssessments: [],
     incidentReports: [],
     officialDocumentLogs: [],
+    adminReferrals: [],
     auditLogs: [
       {
         id: generateId('aud'),
@@ -237,6 +239,9 @@ export function loadDatabase(): MtmsDatabase {
         parsed.psychotropicLedger.length > 0
           ? parsed.psychotropicLedger
           : base.psychotropicLedger,
+      psychotropicIndents: Array.isArray(parsed.psychotropicIndents)
+        ? parsed.psychotropicIndents
+        : [],
       dailyReconciliations: Array.isArray(parsed.dailyReconciliations)
         ? parsed.dailyReconciliations
         : [],
@@ -253,6 +258,9 @@ export function loadDatabase(): MtmsDatabase {
         : [],
       officialDocumentLogs: Array.isArray(parsed.officialDocumentLogs)
         ? parsed.officialDocumentLogs
+        : [],
+      adminReferrals: Array.isArray(parsed.adminReferrals)
+        ? parsed.adminReferrals
         : [],
       auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
     };

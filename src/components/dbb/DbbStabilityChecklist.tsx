@@ -328,10 +328,17 @@ export const DbbStabilityChecklist: React.FC<DbbStabilityChecklistProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E2E8F0] pb-4">
           <div>
             <h3 className="font-display text-base font-semibold text-slate-900">
-              Senarai Semak Kestabilan &amp; Undang-Undang Kelayakan DBB (Lampiran 12)
+              Kelayakan &amp; Kestabilan DBB (Lampiran 12)
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
-              Had Bekalan DBB: <strong>Minimum 1 Botol &amp; Maksimum 6 Botol</strong> · Penilaian Progresif 90 Hari + 30 Hari Seterusnya.
+              Had bekalan 1–6 botol ·{' '}
+              <button
+                type="button"
+                onClick={() => setActivePage('reference')}
+                className="font-medium text-[#0F766E] hover:underline"
+              >
+                Rujuk SOP DBB
+              </button>
             </p>
           </div>
           <button
@@ -391,22 +398,21 @@ export const DbbStabilityChecklist: React.FC<DbbStabilityChecklistProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-semibold text-slate-900">
-                Penilaian Automatik Undang-Undang Kelayakan DBB (1–6 Botol)
+                Penilaian Automatik Kelayakan DBB (1–6 Botol)
               </p>
               <p className="text-[11px] text-slate-500">
-                Kitaran bersih semasa bermula pada{' '}
+                Mula kitaran bersih:{' '}
                 <span className="font-mono-tabular font-semibold text-slate-700">
                   {formatShortDate(evalResult.effectiveStreakStartDate)}
                 </span>
-                . Jika ujian urin (+) Positif, kelayakan ditarik balik &amp; mula semula 90 hari pertama.
               </p>
             </div>
             <StatusBadge
               tone={evalResult.isEligibleByLaw ? 'success' : 'warning'}
               label={
                 evalResult.isEligibleByLaw
-                  ? `Layak Undang-Undang: Maks ${evalResult.maxEligibleBottles} Botol`
-                  : 'Belum Mencapai Syarat 90 Hari / 3 Urin Negatif'
+                  ? `Layak: Maks ${evalResult.maxEligibleBottles} Botol`
+                  : 'Belum Memenuhi Syarat'
               }
             />
           </div>
@@ -520,31 +526,27 @@ export const DbbStabilityChecklist: React.FC<DbbStabilityChecklistProps> = ({
             {
               checked: attendanceCompliant,
               set: setAttendanceCompliant,
-              label:
-                'Kedatangan pesakit mematuhi tempoh 90 hari tanpa gagal (dan +30 hari bagi setiap penambahan botol).',
+              label: 'Kehadiran penuh ≥90 hari pertama (+30 hari setiap penambahan botol).',
             },
             {
               checked: stableDose,
               set: setStableDose,
-              label: 'Dos Methadone semasa stabil dan tiada pelarasan terkini.',
+              label: 'Dos Methadone stabil tanpa pelarasan terkini.',
             },
             {
               checked: safeStorageConfirmed,
               set: setSafeStorageConfirmed,
-              label:
-                'Penyimpanan selamat di rumah (peti berkunci / jauh dari kanak-kanak) disahkan.',
+              label: 'Penyimpanan selamat di rumah (peti berkunci / jauh dari kanak-kanak).',
             },
             {
               checked: noRecentIntoxication,
               set: setNoRecentIntoxication,
-              label:
-                'Tiada tanda intoksikasi akut atau penyalahgunaan bahan berbahaya terkini.',
+              label: 'Tiada tanda intoksikasi akut atau penyalahgunaan bahan.',
             },
             {
               checked: urineClean,
               set: setUrineClean,
-              label:
-                'Saringan urin 5-Strip semua negatif (min 3 kali sepanjang 90 hari pertama, +1 kali setiap 30 hari berikutnya).',
+              label: 'Urin 5-Strip semua negatif (≥3 kali dalam 90 hari, +1 kali setiap 30 hari).',
             },
           ].map((item) => (
             <label
@@ -878,13 +880,13 @@ export const DbbStabilityChecklist: React.FC<DbbStabilityChecklistProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-4">
-          <p className="text-xs text-slate-500">
-            {dbbBypassFlag
-              ? 'Kelulusan DBB Bypass akan menjana Slip Pemulangan Botol sementara & direkodkan dalam AuditLog.'
-              : canApprove
-                ? 'Keputusan akan direkodkan dalam Log Audit Sistem.'
-                : 'Mod Bacaan Sahaja: Kelulusan DBB standard memerlukan Pegawai Perubatan / Admin; DBB Bypass memerlukan keizinan Pegawai Farmasi.'}
-          </p>
+          <button
+            type="button"
+            onClick={() => setActivePage('reference')}
+            className="text-xs font-medium text-[#0F766E] hover:underline"
+          >
+            Rujuk SOP DBB &amp; Bypass
+          </button>
           {(canApprove || dbbBypassFlag) && (
             <button
               type="submit"
@@ -899,8 +901,8 @@ export const DbbStabilityChecklist: React.FC<DbbStabilityChecklistProps> = ({
               <ShieldCheck className="h-4 w-4" />
               <span>
                 {dbbBypassFlag
-                  ? 'Luluskan DBB Bypass & Jana Slip Pemulangan Botol'
-                  : 'Simpan Kelulusan Lampiran 12'}
+                  ? 'Luluskan Bypass & Jana Slip'
+                  : 'Simpan Lampiran 12'}
               </span>
             </button>
           )}

@@ -42,7 +42,9 @@ export type OfficialDocumentType =
   | 'Surat Perjalanan (Lamp. 15/16/18)'
   | 'Kontrak DBB (Lamp. 13)'
   | 'Slip Pemulangan Botol DBB'
-  | 'Surat Pengesahan Majikan';
+  | 'Surat Pengesahan Majikan'
+  | 'Borang Inden Psikotropik'
+  | 'Laporan Beban Kerja Farmasi';
 
 export interface OfficialDocumentLog {
   id: string;
@@ -222,4 +224,156 @@ export interface MoWorkloadReport {
     avgWhoqolScore: number | null;
   };
   items: MoWorkloadLineItem[];
+}
+
+export interface DailyAttendancePatientItem {
+  patientId: string;
+  methadoneId: string;
+  fullName: string;
+  icNumber: string;
+  phase: TreatmentPhase;
+  doseMg: number;
+  phone: string;
+  expectedCategory: string;
+  attendanceStatus: 'Hadir' | 'Tidak Hadir' | 'Liputan DBB Aktif';
+  dispensingSummary: string;
+  volumeMl: number;
+  bottleCount: number;
+  missedDays: number;
+}
+
+export interface DailyClinicReport {
+  dateIso: string;
+  dateLabel: string;
+  generatedAt: string;
+  attendance: {
+    totalActivePatients: number;
+    expectedCount: number; // Sepatutnya hadir di kaunter pada tarikh ini
+    attendedCount: number; // Hadir & direkodkan pendispensan
+    absentCount: number; // Tidak hadir daripada senarai sepatutnya hadir
+    coveredByPriorDbbCount: number; // Pesakit aktif sedang dalam tempoh DBB yang dibekalkan hari terdahulu
+    attendanceRatePct: number;
+    byCategory: {
+      dot: number;
+      dotDbb: number;
+      splitDose: number;
+      tcaOrBypass: number;
+    };
+    attendedList: DailyAttendancePatientItem[];
+    absentList: DailyAttendancePatientItem[];
+    coveredByPriorDbbList: DailyAttendancePatientItem[];
+  };
+  ledgerAndStock: {
+    openingBalanceMl: number;
+    stockInMl: number;
+    dispensingOutMl: number;
+    dispensingOutStrengthMg: number;
+    stockAdjustmentOutMl: number;
+    totalOutMl: number;
+    closingSystemBalanceMl: number;
+    liveCurrentBalanceMl: number;
+    liveCurrentBalanceStrengthMg: number;
+    defaultStockStatusNote: string;
+    dotVolumeMl: number;
+    dbbVolumeMl: number;
+    dbbBottlesIssued: number;
+    splitDoseVolumeMl: number;
+    tcaVolumeMl: number;
+    reconciliation: {
+      recorded: boolean;
+      systemBalanceMl: number;
+      physicalBalanceMl: number;
+      varianceMl: number; // < 0 means Kuantiti Kurang
+      hasShortfall: boolean;
+      varianceReason: string;
+      verifiedBy: string;
+      verifiedAt: string;
+    } | null;
+    ledgerEntries: import('./ledger').PsychotropicLedgerEntry[];
+    dispensingRecords: DispensingRecord[];
+    stockAdjustments: import('./ledger').PsychotropicLedgerEntry[];
+  };
+  proceduresAndScreening: {
+    totalProcedures: number;
+    newRegistrations: Patient[];
+    urineTests: UrineTestRecord[];
+    labScreenings: LabScreeningRecord[];
+    ekgRecords: EkgRecord[];
+    clinicalAssessments: ClinicalAssessment[];
+    doctorOverrides: DispensingRecord[];
+    dbbBypassApprovals: Array<{
+      patientId: string;
+      methadoneId: string;
+      patientName: string;
+      reasonType: string;
+      amalanReason: string;
+      requestedBottles: number;
+      pharmacistName: string;
+      approvedAt: string;
+    }>;
+    officialDocuments: OfficialDocumentLog[];
+  };
+  incidentsAndAudit: {
+    incidentReports: IncidentReport[];
+    auditLogsCount: number;
+    keyAuditLogs: Array<{
+      id: string;
+      timestamp: string;
+      userName: string;
+      role: string;
+      module: string;
+      action: string;
+      details: string;
+    }>;
+  };
+}
+
+export type PharmacistWorkloadCategory =
+  | 'Pendispensan DOT'
+  | 'Pendispensan DBB'
+  | 'Split Dose / TCA'
+  | 'Kelulusan Bypass DBB'
+  | 'Penerimaan Stok (Masuk)'
+  | 'Borang Inden Stok'
+  | 'Check & Found / Pelarasan';
+
+export interface PharmacistWorkloadLineItem {
+  id: string;
+  recordDate: string;
+  recordTime: string;
+  recordedAtTimestamp: string;
+  category: PharmacistWorkloadCategory;
+  referenceNo: string;
+  patientOrTarget: string;
+  doseMg?: number;
+  bottlesCount?: number;
+  volumeMl: number;
+  balanceAfterMl?: number;
+  details: string;
+  performedBy: string;
+}
+
+export interface PharmacistWorkloadReport {
+  year: number;
+  month: number;
+  monthPrefix: string;
+  monthLabel: string;
+  targetDateIso: string;
+  generatedAt: string;
+  dailyUsage: import('./ledger').DailyLedgerUsageSummary;
+  counts: {
+    totalTransactions: number;
+    dispensingEvents: number;
+    dotCount: number;
+    dbbCount: number;
+    dbbBottlesIssued: number;
+    totalDispensedMl: number;
+    totalDispensedMg: number;
+    bypassApprovals: number;
+    stockInCount: number;
+    stockInMl: number;
+    indentCount: number;
+    checkFoundAndAdjustments: number;
+  };
+  items: PharmacistWorkloadLineItem[];
 }

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { BottleReturnConsentSlipPrint } from '../components/dbb/BottleReturnConsentSlipPrint';
+import { DailyClinicReportPrint } from '../components/documents/DailyClinicReportPrint';
 import { EmployerVerificationLetterPrint } from '../components/documents/EmployerVerificationLetterPrint';
 import { IncidentFormPrint } from '../components/documents/IncidentFormPrint';
 import { IndividualPatientMonthlyReportPrint } from '../components/documents/IndividualPatientMonthlyReportPrint';
@@ -32,6 +33,11 @@ import { useAuth } from '../hooks/useAuth';
 import { useFacilitySettings } from '../hooks/useFacilitySettings';
 import { useToast } from '../hooks/useToast';
 import {
+  getCurrentLedgerBalanceMl,
+  recordDailyCheckAndFound,
+  recordStockShortfallAdjustment,
+} from '../services/ledgerService';
+import {
   createIncidentReport,
   recordOfficialDocumentIssued,
   updateIncidentStatus,
@@ -46,6 +52,7 @@ import type {
 } from '../types';
 import {
   exportAllPatientsMonthlySummaryCsv,
+  exportDailyClinicReportCsv,
   exportIndividualPatientMonthlyCsv,
   exportMonthlyReportCsv,
 } from '../utils/csvExporter';
@@ -58,11 +65,13 @@ import {
   getTodayIsoDate,
 } from '../utils/dateFormatters';
 import {
+  exportDailyClinicReportExcel,
   exportMoWorkloadExcel,
   exportPppWorkloadExcel,
 } from '../utils/excelExporter';
 import {
   compileAllPatientsMonthlyOverview,
+  compileDailyClinicReport,
   compileIndividualPatientMonthlyReport,
   compileMonthlyReport,
   compileMoWorkloadReport,
@@ -70,6 +79,7 @@ import {
 } from '../utils/reportCompiler';
 
 type ReportTab =
+  | 'harian'
   | 'reten'
   | 'individu'
   | 'beban_kerja'
@@ -78,6 +88,7 @@ type ReportTab =
   | 'audit';
 
 type PrintPreviewTarget =
+  | 'harian'
   | 'reten'
   | 'individu'
   | 'ppp_workload'
@@ -97,11 +108,32 @@ const INCIDENT_CATEGORIES: IncidentCategory[] = [
 
 export const ReportsDocumentsPage: React.FC = () => {
   const { db, updateDb } = useAppContext();
-  const { session } = useAuth();
+  const { session, permissions } = useAuth();
   const { facility, sopConfig } = useFacilitySettings();
   const { showToast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<ReportTab>('reten');
+  const [activeTab, setActiveTab] = useState<ReportTab>('harian');
+
+  // Tab 0: Laporan Harian Operasi Klinik
+  const [selectedDailyDate, setSelectedDailyDate] = useState(getTodayIsoDate());
+  const [dailyOperationNotes, setDailyOperationNotes] = useState('');
+  const [dailyStockBalanceNote, setDailyStockBalanceNote] = useState('');
+  const [showStockAdjustPanel, setShowStockAdjustPanel] = useState(false);
+  const [stockAdjustMode, setStockAdjustMode] = useState<
+    'check_found' | 'shortfall_deduct'
+  >('check_found');
+  const [physicalBalanceInput, setPhysicalBalanceInput] = useState('');
+  const [shortfallMlInput, setShortfallMlInput] = useState('');
+  const [shortfallReasonInput, setShortfallReasonInput] = useState('');
+
+  const dailyReport = useMemo(
+    () => compileDailyClinicReport(db, selectedDailyDate),
+    [db, selectedDailyDate],
+  );
+  const currentSystemBalanceMl = useMemo(
+    () => getCurrentLedgerBalanceMl(db.psychotropicLedger),
+    [db.psychotropicLedger],
+  );
 
   // Tab 1 & 2: Month/Year shared between Reten & Individual Patient Monthly Report
   const [initialNow] = useState(() => new Date());
@@ -493,6 +525,59 @@ export const ReportsDocumentsPage: React.FC = () => {
     }, 80);
   };
 
+  const handleSaveDailyStockAction = (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      if (stockAdjustMode === 'check_found') {
+        const physicalVal = Number(physicalBalanceInput);
+        if (Number.isNaN(physicalVal) || physicalVal < 0) {
+          showToast(
+            'error',
+            'Baki Fizikal Tidak Sah',
+            'Sila masukkan bacaan baki fizikal sirap (ml) yang sah.',
+          );
+          return;
+        }
+        updateDb((prev) =>
+          recordDailyCheckAndFound(prev, session, {
+            physicalBalanceMl: physicalVal,
+            varianceReason: shortfallReasonInput,
+            date: selectedDailyDate,
+          }),
+        );
+        showToast(
+          'success',
+          'Semakan Fizikal Disimpan',
+          `Rekod Check & Found bagi ${formatShortDate(selectedDailyDate)} telah dikemaskini.`,
+        );
+      } else {
+        const shortfallVal = Number(shortfallMlInput);
+        updateDb((prev) =>
+          recordStockShortfallAdjustment(prev, session, {
+            shortfallMl: shortfallVal,
+            reason: shortfallReasonInput,
+            date: selectedDailyDate,
+          }),
+        );
+        showToast(
+          'success',
+          'Pelarasan Stok Kurang Direkodkan',
+          `Pelarasan -${shortfallVal.toFixed(2)} ml telah ditolak dalam Lejar Psikotropik (Lamp. 22).`,
+        );
+      }
+      setShortfallMlInput('');
+      setShortfallReasonInput('');
+      setPhysicalBalanceInput('');
+      setShowStockAdjustPanel(false);
+    } catch (err) {
+      showToast(
+        'error',
+        'Gagal Merekod Pelarasan Stok',
+        err instanceof Error ? err.message : 'Sila semak input pelarasan.',
+      );
+    }
+  };
+
   const activeIncidentForPrint = printIncident || db.incidentReports[0] || null;
 
   const renderRetenBody = () => (
@@ -623,12 +708,13 @@ export const ReportsDocumentsPage: React.FC = () => {
       <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-3">
         <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1">
           {[
-            { id: 'reten', label: 'Reten Bulanan (Lamp. 24A & 24B)' },
-            { id: 'individu', label: 'Laporan Individu Pesakit (Bulanan)' },
-            { id: 'beban_kerja', label: 'Reten Beban Kerja (PPP & MO)' },
-            { id: 'insiden', label: 'Notifikasi Insiden (Lamp. 26)' },
-            { id: 'dokumen', label: 'Pusat Dokumen Rasmi' },
-            { id: 'audit', label: `Log Audit Sistem (${db.auditLogs.length})` },
+            { id: 'harian', label: 'Harian Operasi' },
+            { id: 'reten', label: 'Reten 24A/24B' },
+            { id: 'individu', label: 'Laporan Individu' },
+            { id: 'beban_kerja', label: 'Beban Kerja PPP/MO' },
+            { id: 'insiden', label: 'Insiden (Lamp. 26)' },
+            { id: 'dokumen', label: 'Dokumen Rasmi' },
+            { id: 'audit', label: `Log Audit (${db.auditLogs.length})` },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -645,6 +731,264 @@ export const ReportsDocumentsPage: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {activeTab === 'harian' && (
+        <div className="space-y-5">
+          {/* Bar Kawalan Laporan Harian */}
+          <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-4">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="text-xs font-semibold text-slate-700">
+                Tarikh Operasi:
+              </label>
+              <input
+                type="date"
+                value={selectedDailyDate}
+                onChange={(e) => setSelectedDailyDate(e.target.value)}
+                className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-sm font-mono-tabular font-medium"
+              />
+              <button
+                type="button"
+                onClick={() => setSelectedDailyDate(getTodayIsoDate())}
+                className="whitespace-nowrap rounded-lg border border-[#E2E8F0] bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Hari Ini
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {permissions.canDoDailyReconciliation && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhysicalBalanceInput(String(currentSystemBalanceMl));
+                    setShowStockAdjustPanel((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-300 bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+                >
+                  <span>
+                    {showStockAdjustPanel
+                      ? 'Tutup Panel Pelarasan Stok'
+                      : 'Pelarasan Stok / Semakan Fizikal'}
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  exportDailyClinicReportCsv(
+                    dailyReport,
+                    facility,
+                    dailyOperationNotes,
+                    dailyStockBalanceNote,
+                  );
+                  showToast(
+                    'success',
+                    'CSV Laporan Harian Dieksport',
+                    `Laporan harian bagi ${dailyReport.dateLabel} dimuat turun.`,
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+              >
+                <Download className="h-3.5 w-3.5 text-[#0F766E]" />
+                <span>Eksport CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  exportDailyClinicReportExcel(
+                    dailyReport,
+                    facility,
+                    dailyOperationNotes,
+                    dailyStockBalanceNote,
+                  );
+                  showToast(
+                    'success',
+                    'Excel Laporan Harian Dieksport',
+                    `Fail Excel lengkap bagi ${dailyReport.dateLabel} dimuat turun.`,
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-300 bg-[#ECFDF5] px-3 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
+                <span>Eksport Excel</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPrintPreviewTarget('harian')}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0F766E] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#115E59]"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>Cetak / Simpan PDF</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Panel Semakan Fizikal & Pelarasan Stok Kurang (Stock Adjustment + Alasan Kurang) */}
+          {showStockAdjustPanel && permissions.canDoDailyReconciliation && (
+            <form
+              onSubmit={handleSaveDailyStockAction}
+              className="no-print rounded-xl border border-amber-200 bg-[#FFFBEB]/60 p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2.5">
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-amber-950">
+                    Semakan Fizikal (Check &amp; Found) &amp; Pelarasan Stok Kurang —{' '}
+                    {dailyReport.dateLabel}
+                  </h4>
+                  <p className="text-[11px] text-amber-900">
+                    Baki Semasa Sistem (Lejar Lamp. 22):{' '}
+                    <strong className="font-mono-tabular">
+                      {currentSystemBalanceMl.toFixed(2)} ml
+                    </strong>
+                    . Rekodkan baki fizikal atau pelarasan jika kuantiti kurang berserta alasan yang sah.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1 rounded-lg bg-white p-1 border border-amber-200">
+                  <button
+                    type="button"
+                    onClick={() => setStockAdjustMode('check_found')}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${
+                      stockAdjustMode === 'check_found'
+                        ? 'bg-[#0F766E] text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    Semakan Fizikal (Check &amp; Found)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStockAdjustMode('shortfall_deduct')}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${
+                      stockAdjustMode === 'shortfall_deduct'
+                        ? 'bg-[#E11D48] text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    Tolak Pelarasan Kuantiti Kurang
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                {stockAdjustMode === 'check_found' ? (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-800">
+                      Baki Fizikal Sebenar di Kaunter (ml) *
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      required
+                      value={physicalBalanceInput}
+                      onChange={(e) => setPhysicalBalanceInput(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm font-mono-tabular"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-800">
+                      Kuantiti Stok Kurang Untuk Dilaras (ml) *
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={0.01}
+                      required
+                      value={shortfallMlInput}
+                      onChange={(e) => setShortfallMlInput(e.target.value)}
+                      placeholder="cth: 5.00"
+                      className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm font-mono-tabular"
+                    />
+                  </div>
+                )}
+
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-medium text-slate-800">
+                    Alasan Kuantiti Kurang / Catatan Pelarasan Stok *
+                  </label>
+                  <input
+                    type="text"
+                    value={shortfallReasonInput}
+                    onChange={(e) => setShortfallReasonInput(e.target.value)}
+                    placeholder="cth: Tumpahan 5 ml semasa pencairan dos / residu baki botol kosong / tiada selisih (seimbang)."
+                    className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowStockAdjustPanel(false)}
+                  className="rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#0F766E] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#115E59]"
+                >
+                  {stockAdjustMode === 'check_found'
+                    ? 'Sahkan Semakan Fizikal'
+                    : 'Rekod Pelarasan Stok Kurang'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Input Catatan Baki Stok Semasa & Operasi Klinik */}
+          <div className="no-print grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-slate-800">
+                  Catatan Baki Stok Semasa
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDailyStockBalanceNote(
+                      dailyReport.ledgerAndStock.defaultStockStatusNote,
+                    )
+                  }
+                  className="text-[11px] font-semibold text-[#0F766E] hover:underline"
+                >
+                  Isi Auto Baki Live
+                </button>
+              </div>
+              <textarea
+                rows={2}
+                value={dailyStockBalanceNote}
+                onChange={(e) => setDailyStockBalanceNote(e.target.value)}
+                placeholder={dailyReport.ledgerAndStock.defaultStockStatusNote}
+                className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+              />
+            </div>
+            <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+              <label className="block text-xs font-semibold text-slate-800">
+                Catatan Operasi Harian
+              </label>
+              <textarea
+                rows={2}
+                value={dailyOperationNotes}
+                onChange={(e) => setDailyOperationNotes(e.target.value)}
+                placeholder="cth: Operasi berjalan lancar. Pesakit tidak hadir telah dihubungi melalui telefon untuk pengesahan kehadiran esok."
+                className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+              />
+            </div>
+          </div>
+
+          {/* Paparan Lengkap Laporan Harian */}
+          <div className="print-area">
+            <DailyClinicReportPrint
+              report={dailyReport}
+              operationNotes={dailyOperationNotes}
+              stockBalanceNote={dailyStockBalanceNote}
+            />
+          </div>
+        </div>
+      )}
 
       {activeTab === 'reten' && (
         <div className="space-y-5">
@@ -673,8 +1017,7 @@ export const ReportsDocumentsPage: React.FC = () => {
                 ))}
               </select>
               <span className="text-xs text-slate-500">
-                Jadual Penghantaran KKM: <strong>PKD &lt; 5hb</strong> →{' '}
-                <strong>JKN &lt; 10hb</strong> → <strong>KKM &lt; 15hb</strong>
+                Penghantaran: <strong>PKD &lt;5hb</strong> · <strong>JKN &lt;10hb</strong> · <strong>KKM &lt;15hb</strong>
               </span>
             </div>
 
@@ -812,14 +1155,9 @@ export const ReportsDocumentsPage: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <UserCheck className="h-4 w-4 text-[#0F766E]" />
-                <div>
-                  <h3 className="font-display text-sm font-semibold text-slate-900">
-                    Ringkasan Bulanan Semua Pesakit Berdaftar — {report.monthLabel}
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Klik mana-mana pesakit untuk menjana dan mencetak laporan keseluruhan bulanan individu.
-                  </p>
-                </div>
+                <h3 className="font-display text-sm font-semibold text-slate-900">
+                  Ringkasan Bulanan Pesakit — {report.monthLabel}
+                </h3>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <select
@@ -1190,15 +1528,9 @@ export const ReportsDocumentsPage: React.FC = () => {
 
               <div className="rounded-xl border border-[#E2E8F0] bg-white p-5 space-y-4">
                 <div className="no-print flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-display text-sm font-semibold text-slate-900">
-                      Line Listing Rekod Ujian Urin, RTK Hep B/C, HIV &amp; RPR —{' '}
-                      {pppWorkloadReport.monthLabel}
-                    </h3>
-                    <p className="text-[11px] text-slate-500">
-                      Reten beban kerja Penolong Pegawai Perubatan (hanya ujian yang telah dilaksanakan bersama cap masa rekod).
-                    </p>
-                  </div>
+                  <h3 className="font-display text-sm font-semibold text-slate-900">
+                    Line Listing Saringan PPP — {pppWorkloadReport.monthLabel}
+                  </h3>
                   <div className="flex flex-wrap items-center gap-2">
                     <select
                       value={pppCategoryFilter}
@@ -1364,15 +1696,9 @@ export const ReportsDocumentsPage: React.FC = () => {
 
               <div className="rounded-xl border border-[#E2E8F0] bg-white p-5 space-y-4">
                 <div className="no-print flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-display text-sm font-semibold text-slate-900">
-                      Line Listing Rekod Pesakit Menerima Rawatan Susulan —{' '}
-                      {moWorkloadReport.monthLabel}
-                    </h3>
-                    <p className="text-[11px] text-slate-500">
-                      Reten beban kerja Pegawai Perubatan merangkumi penilaian klinikal, fasa, dos, skor OTI/WHOQOL serta cap masa.
-                    </p>
-                  </div>
+                  <h3 className="font-display text-sm font-semibold text-slate-900">
+                    Line Listing Susulan MO — {moWorkloadReport.monthLabel}
+                  </h3>
                   <div className="relative w-72">
                     <Search className="pointer-events-none absolute left-3 top-2 h-3.5 w-3.5 text-slate-400" />
                     <input
@@ -2314,37 +2640,44 @@ export const ReportsDocumentsPage: React.FC = () => {
         onClose={() => setPrintPreviewTarget(null)}
         onConfirmPrint={handleConfirmPrintFromModal}
         title={
-          printPreviewTarget === 'reten'
-            ? `RETEN BULANAN PROGRAM RAWATAN METHADONE — ${report.monthLabel.toUpperCase()}`
-            : printPreviewTarget === 'individu' && individualReport
-              ? `LAPORAN KESELURUHAN INDIVIDU PESAKIT — ${individualReport.monthLabel.toUpperCase()}`
-              : printPreviewTarget === 'ppp_workload'
-                ? `RETEN BEBAN KERJA PENOLONG PEGAWAI PERUBATAN (PPP) — ${pppWorkloadReport.monthLabel.toUpperCase()}`
-                : printPreviewTarget === 'mo_workload'
-                  ? `RETEN BEBAN KERJA PEGAWAI PERUBATAN (MO) — ${moWorkloadReport.monthLabel.toUpperCase()}`
-                  : printPreviewTarget === 'insiden'
-                    ? 'BORANG NOTIFIKASI INSIDEN PROGRAM RAWATAN METHADONE'
-                    : 'DOKUMEN RASMI PROGRAM RAWATAN METHADONE'
+          printPreviewTarget === 'harian'
+            ? `LAPORAN LENGKAP HARIAN OPERASI KLINIK METHADONE — ${dailyReport.dateLabel.toUpperCase()}`
+            : printPreviewTarget === 'reten'
+              ? `RETEN BULANAN PROGRAM RAWATAN METHADONE — ${report.monthLabel.toUpperCase()}`
+              : printPreviewTarget === 'individu' && individualReport
+                ? `LAPORAN KESELURUHAN INDIVIDU PESAKIT — ${individualReport.monthLabel.toUpperCase()}`
+                : printPreviewTarget === 'ppp_workload'
+                  ? `RETEN BEBAN KERJA PENOLONG PEGAWAI PERUBATAN (PPP) — ${pppWorkloadReport.monthLabel.toUpperCase()}`
+                  : printPreviewTarget === 'mo_workload'
+                    ? `RETEN BEBAN KERJA PEGAWAI PERUBATAN (MO) — ${moWorkloadReport.monthLabel.toUpperCase()}`
+                    : printPreviewTarget === 'insiden'
+                      ? 'BORANG NOTIFIKASI INSIDEN PROGRAM RAWATAN METHADONE'
+                      : 'DOKUMEN RASMI PROGRAM RAWATAN METHADONE'
         }
         documentCode={
-          printPreviewTarget === 'reten'
-            ? 'LAMPIRAN 24A & 24B'
-            : printPreviewTarget === 'individu'
-              ? 'REKOD KLINIKAL INDIVIDU'
-              : printPreviewTarget === 'ppp_workload'
-                ? 'LINE LISTING BEBAN KERJA PPP'
-                : printPreviewTarget === 'mo_workload'
-                  ? 'LINE LISTING BEBAN KERJA MO'
-                  : undefined
+          printPreviewTarget === 'harian'
+            ? 'LAPORAN HARIAN OPERASI'
+            : printPreviewTarget === 'reten'
+              ? 'LAMPIRAN 24A & 24B'
+              : printPreviewTarget === 'individu'
+                ? 'REKOD KLINIKAL INDIVIDU'
+                : printPreviewTarget === 'ppp_workload'
+                  ? 'LINE LISTING BEBAN KERJA PPP'
+                  : printPreviewTarget === 'mo_workload'
+                    ? 'LINE LISTING BEBAN KERJA MO'
+                    : undefined
         }
         referenceNumber={
-          printPreviewTarget === 'individu' && individualReport
-            ? individualReport.patient.methadoneId
-            : printPreviewTarget === 'reten'
-              ? `${facility.facilityCode}/RETEN/${selectedYear}${String(selectedMonth).padStart(2, '0')}`
-              : `${facility.facilityCode}/${selectedYear}${String(selectedMonth).padStart(2, '0')}`
+          printPreviewTarget === 'harian'
+            ? `${facility.facilityCode}/HARIAN/${dailyReport.dateIso.replace(/-/g, '')}`
+            : printPreviewTarget === 'individu' && individualReport
+              ? individualReport.patient.methadoneId
+              : printPreviewTarget === 'reten'
+                ? `${facility.facilityCode}/RETEN/${selectedYear}${String(selectedMonth).padStart(2, '0')}`
+                : `${facility.facilityCode}/${selectedYear}${String(selectedMonth).padStart(2, '0')}`
         }
         includeLetterhead={
+          printPreviewTarget === 'harian' ||
           printPreviewTarget === 'reten' ||
           printPreviewTarget === 'individu' ||
           printPreviewTarget === 'ppp_workload' ||
@@ -2356,6 +2689,14 @@ export const ReportsDocumentsPage: React.FC = () => {
             : 'Sahkan & Cetak / Simpan PDF'
         }
       >
+        {printPreviewTarget === 'harian' && (
+          <DailyClinicReportPrint
+            report={dailyReport}
+            operationNotes={dailyOperationNotes}
+            stockBalanceNote={dailyStockBalanceNote}
+            hideHeader
+          />
+        )}
         {printPreviewTarget === 'reten' && renderRetenBody()}
         {printPreviewTarget === 'individu' && individualReport && (
           <IndividualPatientMonthlyReportPrint
