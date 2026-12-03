@@ -1,0 +1,18 @@
+{
+  "env": {
+    "ANTHROPIC_API_KEY": "sk-873f06c132de7d05-c6956b-8ef77b90",
+    "ANTHROPIC_BASE_URL": "http://localhost:20128/v1",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "auto-smart",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "auto-smart",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "auto-smart"
+  },
+  "model": "auto-smart",
+  "statusLine": {
+    "type": "command",
+    "command": "node \"C:\\Users\\yourDeviceName(userName)\\.claude\\statusline.js\""
+  },
+  "effortLevel": "low",
+  "theme": "dark",
+  "switchModelsOnFlag": false
+}
